@@ -1,0 +1,97 @@
+{
+  "id": "oCMz4BwK5pla5JY95lfw6",
+  "name": "Alerta de erros no Discord",
+  "createdAt": "2026-12-07T19:43:14.331Z",
+  "updatedAt": "2026-12-07T19:43:14.000Z",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "cc155c06-cd87-4fbe-8831-b017503f253f",
+      "name": "Quando um fluxo der erro",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Monta a mensagem para o Discord a partir do erro que o n8n entregou.\n// Erros iguais (mesmo fluxo, nó e mensagem) em menos de 10 minutos viram um só alerta, para não inundar o canal.\nconst d = $input.first().json;\nconst wf = d.workflow || {};\nconst ex = d.execution || {};\nconst tr = d.trigger || {};\nconst err = ex.error || tr.error || {};\nconst msg = String(err.message || err.description || 'Erro sem mensagem').slice(0, 900);\nconst no = ex.lastNodeExecuted || (err.node && err.node.name) || '—';\n\nconst sd = $getWorkflowStaticData('global');\nsd.vistos = sd.vistos || {};\nconst agora = Date.now();\nconst janela = 10 * 60 * 1000;\nfor (const k of Object.keys(sd.vistos)) if (agora - sd.vistos[k].em > 24 * 3600 * 1000) delete sd.vistos[k];\nconst chave = `${wf.id}|${no}|${msg.slice(0, 120)}`;\nconst visto = sd.vistos[chave];\nif (visto && agora - visto.em < janela) { visto.agrupados = (visto.agrupados || 0) + 1; return []; }\nconst agrupados = visto ? (visto.agrupados || 0) : 0;\nsd.vistos[chave] = { em: agora, agrupados: 0 };\n\nconst quando = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'medium' }).format(new Date());\nconst fields = [\n  { name: 'Nó', value: String(no).slice(0, 256), inline: true },\n  { name: 'Modo', value: String(ex.mode || tr.mode || '—'), inline: true },\n  { name: 'Quando', value: quando, inline: true },\n  { name: 'Mensagem', value: '```' + msg.replace(/```/g, \"'''\") + '```' },\n];\nif (agrupados) fields.push({ name: 'Repetições', value: `Mais ${agrupados} erro(s) igual(is) nos 10 minutos anteriores foram agrupados.` });\nconst embed = {\n  title: `❌ Erro no fluxo: ${wf.name || wf.id || 'desconhecido'}`.slice(0, 256),\n  color: 15158332,\n  fields,\n  footer: { text: tr.error ? 'Falha no gatilho do fluxo' : `Execução ${ex.id || '—'}` },\n};\nif (ex.url) embed.url = ex.url;\nconst payload = { username: 'Monitor n8n', embeds: [embed] };\nif (ex.url) payload.content = `Ver execução: ${ex.url}`;\nreturn [{ json: { payload } }];\n"
+      },
+      "id": "f73c21f5-9096-4344-87b0-d7257e34160c",
+      "name": "Montar alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://discord.com/api/webhooks/1579584025105014804/1S6oHMlBPRcWtcAQUShE6vZ7yVWqpip4hqNmmUoW5rLJHAI6RvYPzenYyN3-30W8mPMJ",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "fb024cd5-23c0-4341-b777-798d8a4ea615",
+      "name": "Enviar para o Discord",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Quando um fluxo der erro": {
+      "main": [
+        [
+          {
+            "node": "Montar alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar alerta": {
+      "main": [
+        [
+          {
+            "node": "Enviar para o Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": {},
+  "versionId": "816edc46-dac9-4984-8e4f-719aca3ba291",
+  "triggerCount": 0,
+  "shared": [
+    {
+      "updatedAt": "2026-12-07T19:43:14.340Z",
+      "createdAt": "2026-12-07T19:43:14.340Z",
+      "role": "workflow:owner",
+      "workflowId": "oCMz4BwK5pla5JY95lfw6",
+      "projectId": "bDUBly1zU3yziLIn"
+    }
+  ],
+  "tags": []
+}
