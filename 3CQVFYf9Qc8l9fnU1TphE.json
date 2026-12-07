@@ -1,0 +1,201 @@
+{
+  "id": "3CQVFYf9Qc8l9fnU1TphE",
+  "name": "Backup n8n para S3 (Produção + Interno)",
+  "createdAt": "2026-12-07T15:08:30.883Z",
+  "updatedAt": "2026-12-07T15:29:44.589Z",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "url": "http://localhost:5678/api/v1/workflows",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "250"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "2a036b78-419e-4d6d-a8ba-00d0e5f4dafc",
+      "name": "Ler fluxos - Produção",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1456,
+        208
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "wzF35Fx508nQSCjS",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://n8n.srv1171236.hstgr.cloud/api/v1/workflows",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "250"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "957ace1f-668c-472e-81b4-8b0d152b7008",
+      "name": "Ler fluxos - Interno",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1696,
+        208
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "g8Fshlz4CnQaak6g",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Gera um arquivo por fluxo (pronto para Import from File no n8n) e um manifest.json por instância.\nconst agora = new Date();\nconst fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });\nconst p = Object.fromEntries(fmt.formatToParts(agora).map((x) => [x.type, x.value]));\nconst carimbo = `${p.year}-${p.month}-${p.day}_${p.hour}${p.minute}`;\n\n// Tira do nome do arquivo os caracteres que atrapalham em chaves do S3 e em sistemas de arquivos.\nconst limpar = (s) => String(s || 'sem-nome').replace(/[\\\\/:*?\"<>|#%{}^~\\[\\]`]+/g, '-').replace(/\\s+/g, ' ').trim().slice(0, 120);\n\nconst fontes = [\n  { instancia: 'srv954202-producao', resp: $('Ler fluxos - Produção').first().json },\n  { instancia: 'srv1171236-interno', resp: $('Ler fluxos - Interno').first().json },\n];\n\nconst saida = [];\nfor (const f of fontes) {\n  const fluxos = Array.isArray(f.resp.data) ? f.resp.data : [];\n  // Falha de propósito para o erro aparecer no painel, em vez de gravar um backup vazio ou incompleto.\n  if (!fluxos.length) throw new Error(`Nenhum fluxo retornado de ${f.instancia}`);\n  if (f.resp.nextCursor) throw new Error(`${f.instancia} tem mais de 250 fluxos: é preciso paginar a leitura`);\n  const pasta = `n8n-backups/${f.instancia}/${carimbo}`;\n  const indice = [];\n  for (const w of fluxos) {\n    const arquivo = `${w.id} - ${limpar(w.name)}.json`;\n    const texto = JSON.stringify(w, null, 2);\n    const binario = await this.helpers.prepareBinaryData(Buffer.from(texto, 'utf8'), arquivo, 'application/json');\n    saida.push({ json: { instancia: f.instancia, pasta, arquivo, bytes: Buffer.byteLength(texto) }, binary: { data: binario } });\n    indice.push({ id: w.id, nome: w.name, ativo: !!w.active, arquivado: !!w.isArchived, alteradoEm: w.updatedAt, arquivo, bytes: Buffer.byteLength(texto) });\n  }\n  const manifesto = { instancia: f.instancia, geradoEm: agora.toISOString(), quantidade: fluxos.length, fluxos: indice };\n  const textoM = JSON.stringify(manifesto, null, 2);\n  const binM = await this.helpers.prepareBinaryData(Buffer.from(textoM, 'utf8'), 'manifest.json', 'application/json');\n  saida.push({ json: { instancia: f.instancia, pasta, arquivo: 'manifest.json', bytes: Buffer.byteLength(textoM) }, binary: { data: binM } });\n}\nreturn saida;\n"
+      },
+      "id": "f4a80412-b918-4c9d-878a-5dded2cfb46b",
+      "name": "Montar arquivos de backup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1936,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "upload",
+        "bucketName": "n8nfluxos",
+        "fileName": "={{ $json.arquivo }}",
+        "additionalFields": {
+          "parentFolderKey": "***MASKED_SECRET***"
+        }
+      },
+      "id": "7daf621b-8fb8-49de-a8a3-e8c9beea9ee6",
+      "name": "Gravar no S3",
+      "type": "n8n-nodes-base.awsS3",
+      "typeVersion": 2,
+      "position": [
+        2176,
+        208
+      ],
+      "credentials": {
+        "aws": {
+          "id": "l1SLWUzi0i7942O3",
+          "name": "AWS (IAM) account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 23
+            }
+          ]
+        }
+      },
+      "id": "1fe2051b-b1e6-496b-9b74-35dbe8fd3533",
+      "name": "Todo dia às 23:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        1216,
+        208
+      ]
+    }
+  ],
+  "connections": {
+    "Ler fluxos - Produção": {
+      "main": [
+        [
+          {
+            "node": "Ler fluxos - Interno",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler fluxos - Interno": {
+      "main": [
+        [
+          {
+            "node": "Montar arquivos de backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar arquivos de backup": {
+      "main": [
+        [
+          {
+            "node": "Gravar no S3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Todo dia às 23:00": {
+      "main": [
+        [
+          {
+            "node": "Ler fluxos - Produção",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {},
+  "versionId": "90c72bc1-812a-432d-b960-f81c508e1151",
+  "triggerCount": 1,
+  "shared": [
+    {
+      "updatedAt": "2026-12-07T15:08:30.886Z",
+      "createdAt": "2026-12-07T15:08:30.886Z",
+      "role": "workflow:owner",
+      "workflowId": "3CQVFYf9Qc8l9fnU1TphE",
+      "projectId": "bDUBly1zU3yziLIn"
+    }
+  ],
+  "tags": []
+}
