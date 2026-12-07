@@ -1,0 +1,337 @@
+{
+  "id": "AyHW_5BEyiA0Vpyt8x69q",
+  "name": "Monitor - Painel de Fluxos (MCP)",
+  "createdAt": "2026-12-07T11:42:35.443Z",
+  "updatedAt": "2026-12-07T15:35:48.530Z",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "path": "suiteclaude"
+      },
+      "id": "cac9d528-3d0a-4b44-940e-29989bd230b8",
+      "name": "MCP Server Trigger",
+      "type": "@n8n/n8n-nodes-langchain.mcpTrigger",
+      "typeVersion": 1,
+      "position": [
+        736,
+        416
+      ],
+      "webhookId": "881f506b-96ab-40cf-84a8-80d517e27be8"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Lista todos os fluxos do n8n com nome, status ativo/inativo, tags, datas e nós de cada fluxo. Use para montar o catálogo de fluxos.",
+        "url": "http://localhost:5678/api/v1/workflows",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "250"
+            }
+          ]
+        },
+        "options": {},
+        "optimizeResponse": true,
+        "dataField": "data",
+        "fieldsToInclude": "selected",
+        "fields": "id, name, active, isArchived, updatedAt, createdAt, nodes.type"
+      },
+      "id": "416c12e2-5bf1-4d35-8d2f-c3a889d86135",
+      "name": "listar_fluxos",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        464,
+        624
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "wzF35Fx508nQSCjS",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Lista as 250 execuções mais recentes de todos os fluxos, com workflowId, status (success, error, waiting, running), modo, início e fim. Sem dados internos da execução.",
+        "url": "http://localhost:5678/api/v1/executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "250"
+            },
+            {
+              "name": "includeData",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b6e86af7-a651-47e1-8169-942109138294",
+      "name": "execucoes_recentes",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        624
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "wzF35Fx508nQSCjS",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Lista as 100 execuções mais recentes que terminaram com erro, com workflowId, início e fim.",
+        "url": "http://localhost:5678/api/v1/executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "error"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            },
+            {
+              "name": "includeData",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "da7bcc3e-da4f-4ec9-9175-b3284144a731",
+      "name": "execucoes_com_erro",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        816,
+        624
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "wzF35Fx508nQSCjS",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Lista todos os fluxos do n8n com nome, status ativo/inativo, tags, datas e nós de cada fluxo. Use para montar o catálogo de fluxos.",
+        "url": "https://n8n.srv1171236.hstgr.cloud/api/v1/workflows",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "250"
+            }
+          ]
+        },
+        "options": {},
+        "optimizeResponse": true,
+        "dataField": "data",
+        "fieldsToInclude": "selected",
+        "fields": "id, name, active, isArchived, updatedAt, createdAt, nodes.type"
+      },
+      "id": "c7e87ebd-7db4-4699-bf7a-ef33ea14912e",
+      "name": "inst2_listar_fluxos",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        624
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "g8Fshlz4CnQaak6g",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Lista as 250 execuções mais recentes de todos os fluxos, com workflowId, status (success, error, waiting, running), modo, início e fim. Sem dados internos da execução.",
+        "url": "https://n8n.srv1171236.hstgr.cloud/api/v1/executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "250"
+            },
+            {
+              "name": "includeData",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "34aadfe0-8986-4d7e-8385-a5977ad0332e",
+      "name": "inst2_execucoes_recentes",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        1312,
+        624
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "g8Fshlz4CnQaak6g",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Lista as 100 execuções mais recentes que terminaram com erro, com workflowId, início e fim.",
+        "url": "https://n8n.srv1171236.hstgr.cloud/api/v1/executions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "error"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            },
+            {
+              "name": "includeData",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "49b15bb1-d837-4ef1-9722-855a493bfccb",
+      "name": "inst2_execucoes_com_erro",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        1520,
+        624
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "g8Fshlz4CnQaak6g",
+          "name": "Header Auth account 2"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "listar_fluxos": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "execucoes_recentes": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "execucoes_com_erro": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "inst2_listar_fluxos": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "inst2_execucoes_recentes": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "inst2_execucoes_com_erro": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {},
+  "versionId": "8e33ac8c-b73d-4a50-8173-a75182d390af",
+  "triggerCount": 1,
+  "shared": [
+    {
+      "updatedAt": "2026-12-07T11:42:35.447Z",
+      "createdAt": "2026-12-07T11:42:35.447Z",
+      "role": "workflow:owner",
+      "workflowId": "AyHW_5BEyiA0Vpyt8x69q",
+      "projectId": "bDUBly1zU3yziLIn"
+    }
+  ],
+  "tags": []
+}
