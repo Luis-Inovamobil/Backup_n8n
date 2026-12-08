@@ -1,0 +1,196 @@
+{
+  "id": "FRWNPMwWA8glDVHueHNsn",
+  "name": "Alerta de erros no Discord e log MySQL",
+  "createdAt": "2026-12-08T14:45:31.040Z",
+  "updatedAt": "2026-12-08T14:57:06.504Z",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "b866dbb1-47db-44bf-8419-8ee54e289500",
+      "name": "Quando um fluxo der erro",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -384,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://n8n.srv954202.hstgr.cloud/api/v1/executions/{{ $json.execution.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "includeData",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9c04338d-854e-42ca-a61d-3f1b5312aa07",
+      "name": "Buscar execução na API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -144,
+        48
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SPsaUtnw0qQ0zWaG",
+          "name": "ErrorFlow"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const err = $('Quando um fluxo der erro').item.json;\nconst ex = err.execution || {};\nconst wf = err.workflow || {};\nconst full = $json || {};\n\n// Dados completos da execução (podem não vir se a chamada à API falhou)\nlet runData = {};\ntry { runData = full?.data?.resultData?.runData ?? {}; } catch (e) {}\nlet body = {};\ntry { body = runData['Receber mensagem']?.[0]?.data?.main?.[0]?.[0]?.json?.body ?? {}; } catch (e) {}\n\nconst tenantPhone = String(body.connectedPhone ?? '').replace(/\\D+/g, '') || null;\nconst tenants = {\n  '558888856714': 'SAAE Sobral',\n  '553588561535': 'SAAE Cambuí',\n  '556798760382': 'SAAE Paraíso das Águas',\n  '553798334700': 'Inovação (demo)',\n  '553798603941': 'Residência (teste)'\n};\n\nconst apiErr = full?.data?.resultData?.error ?? {};\nconst msg = String(ex.error?.message ?? apiErr.message ?? '').slice(0, 2000);\nconst detalhe = String(apiErr?.errorResponse?.reason?.message ?? apiErr?.description ?? '').slice(0, 2000);\n\nconst toMysql = (d) => (d ? new Date(d) : new Date()).toISOString().slice(0, 19).replace('T', ' ');\n\nreturn {\n  json: {\n    execution_id: String(ex.id ?? ''),\n    workflow_id: wf.id ?? null,\n    workflow_name: wf.name ?? null,\n    node_name: ex.error?.node?.name ?? apiErr?.node?.name ?? ex.lastNodeExecuted ?? null,\n    error_message: msg,\n    error_detail: detalhe || null,\n    http_code: apiErr?.httpCode ?? null,\n    tenant_phone: tenantPhone,\n    tenant_name: tenantPhone ? (tenants[tenantPhone] ?? 'Não mapeado') : null,\n    mode: ex.mode ?? null,\n    execution_url: ex.url ?? null,\n    occurred_at: toMysql(full?.stoppedAt)\n  }\n};\n"
+      },
+      "id": "9152aebc-67bb-4cf1-bc8c-74854d6b905f",
+      "name": "Montar registro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO bill_execucoes_erro\n  (execution_id, workflow_id, workflow_name, node_name, error_message, error_detail,\n   http_code, tenant_phone, tenant_name, mode, execution_url, occurred_at)\nVALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);\n",
+        "options": {
+          "queryReplacement": "={{ [$json.execution_id, $json.workflow_id, $json.workflow_name, $json.node_name, $json.error_message, $json.error_detail, $json.http_code, $json.tenant_phone, $json.tenant_name, $json.mode, $json.execution_url, $json.occurred_at] }}"
+        }
+      },
+      "id": "71f3ce99-ddfd-4805-b844-f0201ac6d15d",
+      "name": "Gravar erro",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2,
+      "position": [
+        336,
+        -80
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "DjogxsxdXYGa9DzE",
+          "name": "InovaBot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Monta a mensagem para o Discord a partir do erro que o n8n entregou.\n// Erros iguais (mesmo fluxo, nó e mensagem) em menos de 10 minutos viram um só alerta, para não inundar o canal.\nconst d = $('Quando um fluxo der erro').first().json;\nconst r = $input.first().json; // dados enriquecidos (tenant, detalhe)\nconst wf = d.workflow || {};\nconst ex = d.execution || {};\nconst tr = d.trigger || {};\nconst err = ex.error || tr.error || {};\nconst msg = String(err.message || err.description || 'Erro sem mensagem').slice(0, 900);\nconst no = r.node_name || ex.lastNodeExecuted || (err.node && err.node.name) || '—';\n\nconst sd = $getWorkflowStaticData('global');\nsd.vistos = sd.vistos || {};\nconst agora = Date.now();\nconst janela = 10 * 60 * 1000;\nfor (const k of Object.keys(sd.vistos)) if (agora - sd.vistos[k].em > 24 * 3600 * 1000) delete sd.vistos[k];\nconst chave = `${wf.id}|${no}|${msg.slice(0, 120)}`;\nconst visto = sd.vistos[chave];\nif (visto && agora - visto.em < janela) { visto.agrupados = (visto.agrupados || 0) + 1; return []; }\nconst agrupados = visto ? (visto.agrupados || 0) : 0;\nsd.vistos[chave] = { em: agora, agrupados: 0 };\n\nconst quando = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'medium' }).format(new Date());\nconst fields = [\n  { name: 'Nó', value: String(no).slice(0, 256), inline: true },\n  { name: 'Modo', value: String(ex.mode || tr.mode || '—'), inline: true },\n  { name: 'Quando', value: quando, inline: true },\n  { name: 'Tenant', value: String(r.tenant_name || '—'), inline: true },\n  { name: 'Mensagem', value: '```' + msg.replace(/```/g, \"'''\") + '```' },\n];\nif (r.error_detail) fields.push({ name: 'Detalhe', value: '```' + String(r.error_detail).slice(0, 900).replace(/```/g, \"'''\") + '```' });\nif (agrupados) fields.push({ name: 'Repetições', value: `Mais ${agrupados} erro(s) igual(is) nos 10 minutos anteriores foram agrupados.` });\nconst embed = {\n  title: `❌ Erro no fluxo: ${wf.name || wf.id || 'desconhecido'}`.slice(0, 256),\n  color: 15158332,\n  fields,\n  footer: { text: tr.error ? 'Falha no gatilho do fluxo' : `Execução ${ex.id || '—'}` },\n};\nif (ex.url) embed.url = ex.url;\nconst payload = { username: 'Monitor n8n', embeds: [embed] };\nif (ex.url) payload.content = `Ver execução: ${ex.url}`;\nreturn [{ json: { payload } }];\n"
+      },
+      "id": "40d1ba5e-b522-4f21-97e8-a0fbd3179ce7",
+      "name": "Montar alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        336,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://discord.com/api/webhooks/1579584025105014804/1S6oHMlBPRcWtcAQUShE6vZ7yVWqpip4hqNmmUoW5rLJHAI6RvYPzenYyN3-30W8mPMJ",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "e44011b4-f9df-49d5-86fa-e04fcb659883",
+      "name": "Enviar para o Discord",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        576,
+        160
+      ]
+    }
+  ],
+  "connections": {
+    "Quando um fluxo der erro": {
+      "main": [
+        [
+          {
+            "node": "Buscar execução na API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar execução na API": {
+      "main": [
+        [
+          {
+            "node": "Montar registro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar registro": {
+      "main": [
+        [
+          {
+            "node": "Gravar erro",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Montar alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar alerta": {
+      "main": [
+        [
+          {
+            "node": "Enviar para o Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "staticData": null,
+  "meta": null,
+  "pinData": {},
+  "versionId": "179ecf64-9abf-46cb-9a2d-b6dcff612380",
+  "triggerCount": 0,
+  "shared": [
+    {
+      "updatedAt": "2026-12-08T14:45:31.046Z",
+      "createdAt": "2026-12-08T14:45:31.046Z",
+      "role": "workflow:owner",
+      "workflowId": "FRWNPMwWA8glDVHueHNsn",
+      "projectId": "bDUBly1zU3yziLIn"
+    }
+  ],
+  "tags": []
+}
